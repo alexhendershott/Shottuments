@@ -37,25 +37,25 @@ export class MenuScene extends Phaser.Scene {
     this.cameras.main.setBackgroundColor('#141821');
 
     // Skyline of the miniature city: gutter, clock, drawer handle — original
-    // shapes, drawn as flat silhouettes.
+    // shapes, drawn as flat silhouettes. Kept below the level cards.
     const skyline = this.add.graphics();
     skyline.fillStyle(0x232c3f, 1);
-    skyline.fillRect(0, 250, W, 130); // rooftops band
+    skyline.fillRect(0, 306, W, 54); // rooftops band
     skyline.fillStyle(0x2c3852, 1);
-    skyline.fillRect(40, 270, 90, 24); // gutter
+    skyline.fillRect(40, 318, 90, 18); // gutter
     skyline.fillStyle(0x3f7fbf, 0.7);
-    skyline.fillRect(40, 270, 90, 4); // rainwater in the gutter
+    skyline.fillRect(40, 318, 90, 3); // rainwater in the gutter
     skyline.fillStyle(0x2c3852, 1);
-    skyline.fillCircle(320, 262, 34); // clock face
+    skyline.fillCircle(320, 330, 22); // clock face
     skyline.lineStyle(3, 0x8fa3c0, 1);
-    skyline.strokeCircle(320, 262, 34);
+    skyline.strokeCircle(320, 330, 22);
     skyline.lineStyle(2, 0xd8e2f0, 1);
-    skyline.lineBetween(320, 262, 320, 242); // hand
-    skyline.lineBetween(320, 262, 336, 268); // hand
+    skyline.lineBetween(320, 330, 320, 318); // hand
+    skyline.lineBetween(320, 330, 330, 334); // hand
     skyline.fillStyle(0x2c3852, 1);
-    skyline.fillRect(500, 276, 104, 18); // drawer
+    skyline.fillRect(500, 322, 104, 14); // drawer
     skyline.fillStyle(0xb08a5a, 1);
-    skyline.fillRect(540, 282, 24, 6); // handle
+    skyline.fillRect(540, 326, 24, 6); // handle
 
     this.add
       .text(W / 2, 60, 'LEMMINGS 2026', {
@@ -78,7 +78,7 @@ export class MenuScene extends Phaser.Scene {
     CAMPAIGN.forEach((level, i) => {
       const open = i <= this.progress.unlockedIndex;
       const y = 140 + i * 34;
-      const card = this.add.rectangle(W / 2, y, 420, 28, open ? 0x1e2a3f : 0x161d2b);
+      const card = this.add.rectangle(W / 2, y, 420, 30, open ? 0x1e2a3f : 0x161d2b);
       card.setStrokeStyle(1, open ? 0x3f5378 : 0x232c3f);
       card.setInteractive({ useHandCursor: open }).on('pointerup', () => {
         if (!open) return;
@@ -93,14 +93,14 @@ export class MenuScene extends Phaser.Scene {
         ? `   rescue ${level.quota}/${level.hatch.count} · best ${best}${cleared}`
         : '   locked';
       this.add
-        .text(W / 2 - 200, y - 8, label, {
-          fontSize: '13px',
+        .text(W / 2 - 200, y - 10, label, {
+          fontSize: '12px',
           color: open ? '#d8e2f0' : '#4a5872',
         })
         .setResolution(2);
       this.add
-        .text(W / 2 - 200, y + 6, suffix, {
-          fontSize: '10px',
+        .text(W / 2 - 200, y + 3, suffix, {
+          fontSize: '9px',
           color: open ? '#8fa3c0' : '#3a4660',
         })
         .setResolution(2);

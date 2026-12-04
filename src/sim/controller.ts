@@ -103,7 +103,18 @@ export class SimController implements SimCommands {
     const snap = this.ring.findAtOrBefore(tick);
     if (!snap) return null;
     restoreSnapshot(this.simState, snap);
+    // Rewind future semantics: DISCARD the abandoned timeline. Snapshots
+    // newer than the restored tick are dropped so they can never resurface
+    // as rewind targets after the player re-advances. (The alternative —
+    // keeping the abandoned future and re-simulating over it — is rejected:
+    // it doubles ring memory and risks stale-state resurrection.)
+    this.ring.truncateAfter(snap.tick);
     return snap.tick;
+  }
+
+  /** Ticks of every rewind point in the ring, ascending (scrub bar model). */
+  ringTicks(): number[] {
+    return this.ring.ticks();
   }
 
   restart(): void {

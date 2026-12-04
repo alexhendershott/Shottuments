@@ -89,4 +89,28 @@ export class SnapshotRing {
     this.head = 0;
     this.size = 0;
   }
+
+  /**
+   * Discard every snapshot strictly after `tick` (the abandoned future).
+   * Rewind semantics for this game: the discarded timeline is NOT retained
+   * for re-simulation — after rewinding, advancing writes a fresh timeline
+   * over the ring. Without this, stale post-rewind snapshots would resurface
+   * and pollute later rewind targets.
+   */
+  truncateAfter(tick: number): void {
+    for (let i = 0; i < this.buffer.length; i++) {
+      const snap = this.buffer[i];
+      if (snap && snap.tick > tick) this.buffer[i] = undefined;
+    }
+    this.size = this.buffer.filter((snap) => snap !== undefined).length;
+    // Compaction is unnecessary: findAtOrBefore scans the whole buffer, and
+    // pushes keep advancing `head` cyclically.
+  }
+
+  /** Ticks of all retained snapshots, ascending. Used by the rewind scrub bar. */
+  ticks(): number[] {
+    const ticks: number[] = [];
+    for (const snap of this.buffer) if (snap) ticks.push(snap.tick);
+    return ticks.sort((a, b) => a - b);
+  }
 }

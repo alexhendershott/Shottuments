@@ -96,6 +96,11 @@ export interface LevelDef {
   /** Level-authoring rows: ' '=empty, '#'=solid, '%'=soft, '^'=hazard. */
   rows: string[];
   hatch: Hatch;
+  /**
+   * Additional release points (Two Way Traffic). They spawn after the
+   * primary hatch each tick, in array order.
+   */
+  extraHatches?: Hatch[];
   exit: ExitZone;
   quota: number;
   /** Ticks before the water starts rising; 0 = no water this level. */
@@ -113,6 +118,12 @@ export interface SimStats {
   lost: number;
 }
 
+/** Snapshot-friendly spawn bookkeeping for one extra hatch. */
+export interface ExtraSpawnState {
+  remaining: number;
+  nextTick: number;
+}
+
 /**
  * The complete simulation state. Everything here is plain serializable data —
  * no engine objects, no closures, no references into Phaser. This is the
@@ -126,6 +137,8 @@ export interface SimState {
   spawnRemaining: number;
   /** Tick of the next scheduled spawn. */
   nextSpawnTick: number;
+  /** Spawn bookkeeping for level.extraHatches, parallel to that array. */
+  extraSpawns: ExtraSpawnState[];
   nextCreatureId: number;
   /** Water height in px measured from the bottom of the map. */
   waterLevel: number;

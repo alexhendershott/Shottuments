@@ -1,5 +1,5 @@
 import { cloneTerrain, type TerrainData } from './terrain';
-import type { Creature, SimState } from './types';
+import type { Creature, ExtraSpawnState, SimState } from './types';
 
 /**
  * A deep-copied, self-contained copy of the complete sim state. Every field is
@@ -11,6 +11,7 @@ export interface SimSnapshot {
   creatures: Creature[];
   spawnRemaining: number;
   nextSpawnTick: number;
+  extraSpawns: ExtraSpawnState[];
   nextCreatureId: number;
   waterLevel: number;
   levelTimerTicks: number;
@@ -26,6 +27,7 @@ export function takeSnapshot(state: SimState): SimSnapshot {
     creatures: state.creatures.map((c) => ({ ...c })),
     spawnRemaining: state.spawnRemaining,
     nextSpawnTick: state.nextSpawnTick,
+    extraSpawns: state.extraSpawns.map((s) => ({ ...s })),
     nextCreatureId: state.nextCreatureId,
     waterLevel: state.waterLevel,
     levelTimerTicks: state.levelTimerTicks,
@@ -41,6 +43,7 @@ export function restoreSnapshot(state: SimState, snap: SimSnapshot): void {
   state.creatures = snap.creatures.map((c) => ({ ...c }));
   state.spawnRemaining = snap.spawnRemaining;
   state.nextSpawnTick = snap.nextSpawnTick;
+  state.extraSpawns = snap.extraSpawns.map((s) => ({ ...s }));
   state.nextCreatureId = snap.nextCreatureId;
   state.waterLevel = snap.waterLevel;
   state.levelTimerTicks = snap.levelTimerTicks;

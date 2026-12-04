@@ -4,6 +4,20 @@ import { CELL_SIZE_PX, SimController, TICK_MS, TICK_HZ } from '../sim';
 import { blastMask, stairGeometry, tunnelGeometry } from '../sim/previews';
 import { cyclePick, pickIdsAt } from '../sim/selection';
 import type { Creature, JobId, LevelDef } from '../sim/types';
+import { CAMPAIGN } from '../game/levels';
+import { loadProgress, recordResult, saveProgress } from '../game/progress';
+import type { StorageLike } from '../game/progress';
+import { CreatureSprites } from '../game/creatureSprite';
+import { audio } from './MenuScene';
+
+/** Storage fallback when localStorage is unavailable (private mode, tests). */
+function memoryStorage(): StorageLike {
+  const map = new Map<string, string>();
+  return {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => void map.set(k, v),
+  };
+}
 
 /**
  * Thin render/input shell over the sim. No gameplay state lives here: every
@@ -73,23 +87,59 @@ export class GameScene extends Phaser.Scene {
   private armedJob: JobId | null = null;
   private scrubbing = false;
   private scrubTick = 0;
+  /** Campaign index (0-4) or null for the demo level. */
+  private levelIndex: number | null = null;
+  /** Set once the level result has fired; guards double-fire. */
+  private ended = false;
+  /** Pre-level quota shown until the first spawn lands. */
+  private quotaOverlay?: Phaser.GameObjects.Text;
+  /** Previous sim stats, for sound-cue edges (rescue/death/blast). */
+  private lastStats = { rescued: 0, lost: 0 };
+  private creatureSprites!: CreatureSprites;
 
   constructor() {
     super('GameScene');
   }
 
-  init(data: { level?: LevelDef }): void {
-    this.level = data.level ?? DEMO_LEVEL;
+  init(data: { level?: LevelDef; levelIndex?: number }): void {
+    this.level = data.level ?? CAMPAIGN[0]!;
+    this.levelIndex = data.levelIndex ?? null;
   }
 
   create(): void {
     this.sim = new SimController(this.level, 0x9e3779b9);
     this.creatureLayer = this.add.group();
+    this.creatureSprites = new CreatureSprites(this);
+    this.lastStats = { rescued: 0, lost: 0 };
 
     this.paintTerrain();
     this.buildHud();
     this.forwardKeyboard();
     this.forwardPointer();
+
+    // Pre-level quota shown up front (criterion S5); fades once play starts.
+    this.quotaOverlay = this.add
+      .text(
+        GAME_W / 2,
+        GAME_H / 2 - 40,
+        `${this.level.name}\nrescue ${this.level.quota} of ${this.level.hatch.count}`,
+        {
+          fontSize: '16px',
+          color: '#d8e2f0',
+          backgroundColor: '#141821dd',
+          padding: { x: 14, y: 10 },
+          align: 'center',
+        },
+      )
+      .setOrigin(0.5)
+      .setResolution(2);
+
+    // District ambience (original WebAudio; inert until a user gesture).
+    if (this.levelIndex !== null) {
+      const district =
+        this.levelIndex <= 1 ? 'gutter' : this.levelIndex <= 3 ? 'factory' : 'drawer';
+      audio.startAmbience(district);
+    }
 
     // Dev-only dogfooding hook: lets tests/debugging read sim + UI state.
     if (import.meta.env.DEV) {
@@ -114,11 +164,59 @@ export class GameScene extends Phaser.Scene {
       this.terrainDirty = false;
     }
     this.repaintDirtyCells();
+    this.checkLevelEnd();
+    this.playStatCues();
+    if (this.quotaOverlay && this.sim.state.stats.spawned > 0) {
+      this.quotaOverlay.destroy();
+      this.quotaOverlay = undefined;
+    }
     this.mirrorCreatures();
     this.drawWater();
     this.drawOverlays();
     this.drawScrubBar();
     this.refreshHud();
+  }
+
+  // ------------------------------------------------------------------ shell
+
+  /**
+   * Level end: every creature accounted for (spawned = rescued + lost) or the
+   * level timer expired. Campaign levels record progress and show results;
+   * the demo level just flashes the outcome.
+   */
+  private checkLevelEnd(): void {
+    if (this.levelIndex === null || this.ended) return;
+    const st = this.sim.state;
+    const allAccounted =
+      st.spawnRemaining === 0 &&
+      st.creatures.every((c) => c.state === 'dead' || c.state === 'rescued');
+    const timedOut = this.level.timeLimitTicks > 0 && st.tick >= this.level.timeLimitTicks;
+    if (!allAccounted && !timedOut) return;
+    this.ended = true;
+
+    const storage = this.registry.get('storage') as StorageLike | undefined;
+    const progress = recordResult(
+      loadProgress(storage ?? memoryStorage()),
+      this.levelIndex,
+      st.stats.rescued,
+      this.level.quota,
+    );
+    if (storage) saveProgress(storage, progress);
+    audio.stopAmbience();
+    this.scene.start('ResultsScene', {
+      levelIndex: this.levelIndex,
+      rescued: st.stats.rescued,
+      quotaMet: st.stats.rescued >= this.level.quota,
+      progress,
+    });
+  }
+
+  /** Rescue/death/blast sounds react to stat edges, not to every frame. */
+  private playStatCues(): void {
+    const st = this.sim.state.stats;
+    if (st.rescued > this.lastStats.rescued) audio.play('rescue');
+    if (st.lost > this.lastStats.lost) audio.play('death');
+    this.lastStats = { rescued: st.rescued, lost: st.lost };
   }
 
   // ---------------------------------------------------------------- terrain
@@ -203,23 +301,10 @@ export class GameScene extends Phaser.Scene {
   // --------------------------------------------------------------- creatures
 
   private mirrorCreatures(): void {
-    const creatures = this.sim.state.creatures;
-    // Reconcile sprite count with sim state; sprites hold no state of their own.
-    while (this.creatureLayer.getLength() < creatures.length) {
-      const rect = this.add.rectangle(0, 0, 6, 8, 0x7fd4ff);
-      this.creatureLayer.add(rect);
-    }
-    this.creatureLayer.getChildren().forEach((sprite, i) => {
-      const c = creatures[i];
-      const rect = sprite as Phaser.GameObjects.Rectangle;
-      if (!c || c.state === 'dead' || c.state === 'rescued') {
-        rect.setVisible(false);
-        return;
-      }
-      rect.setVisible(true);
-      rect.setPosition(c.x, c.y - 4);
-      rect.setFillStyle(c.state === 'falling' ? 0xffd47f : 0x7fd4ff);
-    });
+    // CreatureSprites mirrors sim state into procedural pixel sprites;
+    // rectangles hold no state of their own.
+    this.creatureLayer.setVisible(false);
+    this.creatureSprites.sync(this.sim.state.creatures, this.level.exit);
   }
 
   /** Overlay layer: hover, selection, facing, and armed-job preview geometry. */
@@ -504,6 +589,8 @@ export class GameScene extends Phaser.Scene {
     this.hoverId = null;
     this.speedIndex = 0;
     this.terrainDirty = true;
+    this.ended = false;
+    this.lastStats = { rescued: 0, lost: 0 };
   }
 
   private forwardPointer(): void {

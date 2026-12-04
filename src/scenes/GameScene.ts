@@ -335,7 +335,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.add
-      .text(200, tcY + 3, 'Space pause · . step · F speed · Tab select · Enter assign · ← rewind', {
+      .text(296, tcY + 3, 'Space pause · . step · F speed · Tab select · Enter assign · ← rewind', {
         fontSize: '9px',
         color: '#5d6f8e',
       })

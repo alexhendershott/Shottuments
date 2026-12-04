@@ -335,15 +335,10 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.add
-      .text(
-        304,
-        tcY + 3,
-        'Space pause · F speed · . step · R restart · 1-8 jobs · Tab select · Enter assign · ← rewind',
-        {
-          fontSize: '9px',
-          color: '#5d6f8e',
-        },
-      )
+      .text(200, tcY + 3, 'Space pause · . step · F speed · Tab select · Enter assign · ← rewind', {
+        fontSize: '9px',
+        color: '#5d6f8e',
+      })
       .setResolution(2);
 
     // Status line: quota progress + clock + paused state (top of play area).

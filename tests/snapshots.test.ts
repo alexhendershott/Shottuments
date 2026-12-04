@@ -76,6 +76,8 @@ describe('snapshot restore isolation', () => {
       job: null,
       climber: false,
       floater: false,
+      jobTicks: 0,
+      buildSteps: 0,
     });
     state.terrain.cells[0] = 99;
 

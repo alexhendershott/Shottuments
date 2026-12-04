@@ -1,5 +1,5 @@
 import { restoreSnapshot, takeSnapshot, SnapshotRing } from './snapshots';
-import { createSimState, tickSim } from './sim';
+import { createSimState, applyJobAssignment, tickSim } from './sim';
 import type { JobId, LevelDef, SimState } from './types';
 
 /**
@@ -60,13 +60,11 @@ export class SimController implements SimCommands {
   }
 
   assignJob(creatureId: number, job: JobId): boolean {
-    // Job behaviors land in the jobs & terrain PR; PR1 records the command and
-    // reserves inventory so the command path is exercised end to end.
     const c = this.simState.creatures.find((c) => c.id === creatureId);
     if (!c || c.state === 'dead' || c.state === 'rescued') return false;
     if (this.simState.inventory[job] <= 0) return false;
     this.simState.inventory[job]--;
-    c.job = job;
+    applyJobAssignment(this.simState, c, job);
     // Every assignment is a rewind point (spec).
     this.ring.push(takeSnapshot(this.simState));
     return true;

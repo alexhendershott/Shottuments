@@ -5,3 +5,5 @@ export * from './sim';
 export * from './snapshots';
 export * from './controller';
 export * from './autoPlayer';
+export * from './previews';
+export * from './selection';

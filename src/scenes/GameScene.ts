@@ -48,6 +48,10 @@ export class GameScene extends Phaser.Scene {
   private creatureLayer!: Phaser.GameObjects.Group;
   private terrainCanvas!: Phaser.Textures.CanvasTexture;
   private terrainCtx!: CanvasRenderingContext2D;
+  // Render-side cache of the bitmap as last drawn. Diffing against it each
+  // frame keeps redraws to the cells jobs actually changed — the sim itself
+  // stays free of render concerns.
+  private shadowCells?: Uint8Array;
   private waterRect!: Phaser.GameObjects.Rectangle;
   private overlayGfx!: Phaser.GameObjects.Graphics;
   private terrainDirty = false;
@@ -109,6 +113,7 @@ export class GameScene extends Phaser.Scene {
       this.redrawAllTerrain();
       this.terrainDirty = false;
     }
+    this.repaintDirtyCells();
     this.mirrorCreatures();
     this.drawWater();
     this.drawOverlays();
@@ -128,6 +133,10 @@ export class GameScene extends Phaser.Scene {
     if (!canvasTex) throw new Error('Could not create terrain texture');
     this.terrainCanvas = canvasTex;
     this.terrainCtx = canvasTex.getContext();
+    // Render-side cache of the bitmap as last drawn. Diffing against it each
+    // frame keeps redraws to the cells jobs actually changed — the sim itself
+    // stays free of render concerns.
+    this.shadowCells = terrain.cells.slice();
     this.redrawAllTerrain();
     this.add.image(0, 0, 'terrain').setOrigin(0, 0);
 
@@ -145,9 +154,7 @@ export class GameScene extends Phaser.Scene {
     const ctx = this.terrainCtx;
     for (let cy = 0; cy < terrain.height; cy++) {
       for (let cx = 0; cx < terrain.width; cx++) {
-        const cell = terrain.cells[cy * terrain.width + cx] as Cell;
-        ctx.fillStyle = CELL_COLORS[cell] ?? CELL_COLORS[CELL_EMPTY]!;
-        ctx.fillRect(cx * CELL_SIZE_PX, cy * CELL_SIZE_PX, CELL_SIZE_PX, CELL_SIZE_PX);
+        this.paintCell(ctx, cx, cy);
       }
     }
     this.terrainCanvas.refresh();
@@ -164,6 +171,33 @@ export class GameScene extends Phaser.Scene {
     this.waterRect.setVisible(true);
     this.waterRect.setPosition(0, surfaceY);
     this.waterRect.setSize(terrain.width * CELL_SIZE_PX, waterLevel + 2);
+  }
+
+  /**
+   * Redraw only the cells whose bitmap value changed since the last frame.
+   * Terrain carving (dig, bash, mine, blast, build) lands here automatically.
+   */
+  private repaintDirtyCells(): void {
+    if (!this.terrainCtx || !this.shadowCells) return;
+    const terrain = this.sim.state.terrain;
+    const canvasTex = this.textures.get('terrain') as Phaser.Textures.CanvasTexture | null;
+    let dirty = false;
+    for (let i = 0; i < terrain.cells.length; i++) {
+      if (this.shadowCells[i] === terrain.cells[i]) continue;
+      this.shadowCells[i] = terrain.cells[i]!;
+      const cx = i % terrain.width;
+      const cy = Math.floor(i / terrain.width);
+      this.paintCell(this.terrainCtx, cx, cy);
+      dirty = true;
+    }
+    if (dirty) canvasTex?.refresh();
+  }
+
+  private paintCell(ctx: CanvasRenderingContext2D, cx: number, cy: number): void {
+    const terrain = this.sim.state.terrain;
+    const cell = terrain.cells[cy * terrain.width + cx] as Cell;
+    ctx.fillStyle = CELL_COLORS[cell] ?? CELL_COLORS[CELL_EMPTY]!;
+    ctx.fillRect(cx * CELL_SIZE_PX, cy * CELL_SIZE_PX, CELL_SIZE_PX, CELL_SIZE_PX);
   }
 
   // --------------------------------------------------------------- creatures

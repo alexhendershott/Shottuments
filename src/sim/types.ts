@@ -32,7 +32,23 @@ export function emptyInventory(): Inventory {
   };
 }
 
-export type CreatureState = 'walking' | 'falling' | 'rescued' | 'dead';
+/**
+ * Active job states. A creature enters one when a job is assigned and leaves
+ * it when the job finishes (terrain ran out, ceiling interrupt, blast, ...),
+ * returning to the walking/falling crowd.
+ */
+export type CreatureState =
+  | 'walking'
+  | 'falling'
+  | 'climbing'
+  | 'blocking'
+  | 'building'
+  | 'bashing'
+  | 'mining'
+  | 'digging'
+  | 'countdown'
+  | 'rescued'
+  | 'dead';
 
 export interface Creature {
   id: number;
@@ -50,6 +66,13 @@ export interface Creature {
   job: JobId | null;
   climber: boolean;
   floater: boolean;
+  /**
+   * Ticks spent in the current job state. Counts up for build/dig/bash/mine
+   * strokes; counts down as the demolition fuse.
+   */
+  jobTicks: number;
+  /** Bricks placed by the current builder stint. */
+  buildSteps: number;
 }
 
 export interface Hatch {

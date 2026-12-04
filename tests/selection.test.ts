@@ -19,6 +19,8 @@ function creature(
     job: null,
     climber: false,
     floater: false,
+    jobTicks: 0,
+    buildSteps: 0,
   };
 }
 

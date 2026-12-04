@@ -9,13 +9,7 @@
 import { SimController } from '../sim/controller';
 import { runAutoPlayer, type AutoPlayerAction } from '../sim/autoPlayer';
 import type { LevelDef } from '../sim/types';
-import {
-  BOILER_ROOM,
-  GUTTER_RUN,
-  HOLD_THE_LINE,
-  THE_FLOOD_LINE,
-  TWO_WAY_TRAFFIC,
-} from './levels';
+import { BOILER_ROOM, GUTTER_RUN, HOLD_THE_LINE, THE_FLOOD_LINE, TWO_WAY_TRAFFIC } from './levels';
 
 /** Solution for one level: the script plus what it must achieve. */
 export interface LevelSolution {
@@ -125,13 +119,21 @@ export function evaluate(solution: LevelSolution): {
   quotaMet: boolean;
   fullSave: boolean;
   ticksUsed: number;
+  /** Sim tick of the last rescue — when the level was actually won. */
+  lastRescueTick: number;
 } {
   const sim = new SimController(solution.level, 0x9e3779b9);
   runAutoPlayer(sim, solution.actions, solution.level.timeLimitTicks);
   // Let the level play out to its conclusion after the last action.
   const end = solution.level.timeLimitTicks;
+  let lastRescueTick = 0;
+  let lastRescued = 0;
   while (sim.state.tick < end) {
     sim.step();
+    if (sim.state.stats.rescued > lastRescued) {
+      lastRescued = sim.state.stats.rescued;
+      lastRescueTick = sim.state.tick;
+    }
   }
   const st = sim.state.stats;
   return {
@@ -140,5 +142,6 @@ export function evaluate(solution: LevelSolution): {
     quotaMet: st.rescued >= solution.quota,
     fullSave: st.rescued >= solution.fullSave,
     ticksUsed: sim.state.tick,
+    lastRescueTick,
   };
 }

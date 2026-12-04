@@ -62,13 +62,13 @@ function level(rects: Rect[], def: Omit<LevelDef, 'rows'>): LevelDef {
   return { ...def, rows: composeRows(rects) };
 }
 
-const R = (
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  c: TerrainChar = '#',
-): Rect => ({ x, y, w, h, c });
+const R = (x: number, y: number, w: number, h: number, c: TerrainChar = '#'): Rect => ({
+  x,
+  y,
+  w,
+  h,
+  c,
+});
 
 // ---------------------------------------------------------------- level 1
 

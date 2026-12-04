@@ -6,16 +6,16 @@ simulation the app owns.
 
 ## Controls
 
-| Input | Action |
-| --- | --- |
-| Space | Pause / resume (job assignment, selection, previews stay live while paused) |
-| . (period) | Single-step: advance exactly one sim tick |
-| F | Cycle speed 1x → 2x → 4x |
-| Drag the scrub bar | Rewind to any snapshot in the ring buffer |
-| Click a creature | Select it (repeated clicks on a stack cycle through overlaps) |
-| 1–8 or HUD buttons | Arm a job; click the selected creature again to commit |
-| Esc | Clear selection / disarm job |
-| R | Instant restart — one keypress, no menus |
+| Input              | Action                                                                      |
+| ------------------ | --------------------------------------------------------------------------- |
+| Space              | Pause / resume (job assignment, selection, previews stay live while paused) |
+| . (period)         | Single-step: advance exactly one sim tick                                   |
+| F                  | Cycle speed 1x → 2x → 4x                                                    |
+| Drag the scrub bar | Rewind to any snapshot in the ring buffer                                   |
+| Click a creature   | Select it (repeated clicks on a stack cycle through overlaps)               |
+| 1–8 or HUD buttons | Arm a job; click the selected creature again to commit                      |
+| Esc                | Clear selection / disarm job                                                |
+| R                  | Instant restart — one keypress, no menus                                    |
 
 The HUD shows per-job supplies, quota progress, the sim clock, speed, and pause state.
 

@@ -15,9 +15,9 @@ import type { Creature, JobId, LevelDef } from '../sim/types';
 
 const GAME_W = 640;
 const GAME_H = 360;
-/** HUD band along the bottom. */
-const HUD_Y = GAME_H - 34;
-const HUD_H = 34;
+/** HUD band along the bottom: one row of job buttons, one row of time controls. */
+const HUD_Y = GAME_H - 50;
+const HUD_H = 50;
 /** Rewind scrub bar strip, above the HUD. */
 const SCRUB_Y = HUD_Y - 16;
 const SCRUB_H = 12;
@@ -86,6 +86,11 @@ export class GameScene extends Phaser.Scene {
     this.buildHud();
     this.forwardKeyboard();
     this.forwardPointer();
+
+    // Dev-only dogfooding hook: lets tests/debugging read sim + UI state.
+    if (import.meta.env.DEV) {
+      (window as unknown as Record<string, unknown>).__game = { sim: this.sim, scene: this };
+    }
   }
 
   override update(_time: number, delta: number): void {
@@ -275,19 +280,19 @@ export class GameScene extends Phaser.Scene {
 
     // Job buttons: 8 across, each shows its key, label, and remaining supply.
     const btnW = 58;
-    const btnH = 24;
+    const btnH = 22;
     JOB_BUTTONS.forEach((jb, i) => {
       const x = 6 + i * (btnW + 4);
-      const rect = new Phaser.Geom.Rectangle(x, HUD_Y + 5, btnW, btnH);
+      const rect = new Phaser.Geom.Rectangle(x, HUD_Y + 4, btnW, btnH);
       this.add
-        .rectangle(x, HUD_Y + 5, btnW, btnH, 0x1e2a3f)
+        .rectangle(x, HUD_Y + 4, btnW, btnH, 0x1e2a3f)
         .setOrigin(0, 0)
         .setStrokeStyle(1, 0x3f5378);
       this.add
-        .text(x + 4, HUD_Y + 8, jb.key, { fontSize: '9px', color: '#8fa3c0' })
+        .text(x + 4, HUD_Y + 7, jb.key, { fontSize: '9px', color: '#8fa3c0' })
         .setResolution(2);
       const label = this.add
-        .text(x + 13, HUD_Y + 8, `${jb.label} ×${this.sim.state.inventory[jb.job]}`, {
+        .text(x + 13, HUD_Y + 7, `${jb.label} ×${this.sim.state.inventory[jb.job]}`, {
           fontSize: '10px',
           color: '#d8e2f0',
         })
@@ -299,43 +304,51 @@ export class GameScene extends Phaser.Scene {
       });
     });
 
-    // Time controls sit right of the job buttons.
-    const tcX = 6 + JOB_BUTTONS.length * (btnW + 4) + 8;
+    // Time controls on their own row.
+    const tcY = HUD_Y + 28;
     this.pauseLabel = this.add
-      .text(tcX, HUD_Y + 11, 'PAUSE', { fontSize: '11px', color: '#d8e2f0' })
+      .text(96, tcY + 3, 'PAUSE', { fontSize: '11px', color: '#d8e2f0' })
       .setResolution(2);
     this.hudButtons.push({
-      rect: new Phaser.Geom.Rectangle(tcX - 4, HUD_Y + 5, 46, btnH),
+      rect: new Phaser.Geom.Rectangle(92, tcY, 50, 20),
       action: () => this.togglePause(),
     });
 
     this.speedLabel = this.add
-      .text(tcX + 52, HUD_Y + 11, '1x', { fontSize: '11px', color: '#d8e2f0' })
+      .text(156, tcY + 3, '1x', { fontSize: '11px', color: '#d8e2f0' })
       .setResolution(2);
     this.hudButtons.push({
-      rect: new Phaser.Geom.Rectangle(tcX + 48, HUD_Y + 5, 30, btnH),
+      rect: new Phaser.Geom.Rectangle(152, tcY, 30, 20),
       action: () => this.cycleSpeed(),
     });
 
-    this.add
-      .text(tcX + 86, HUD_Y + 11, 'STEP', { fontSize: '11px', color: '#d8e2f0' })
-      .setResolution(2);
+    this.add.text(192, tcY + 3, 'STEP', { fontSize: '11px', color: '#d8e2f0' }).setResolution(2);
     this.hudButtons.push({
-      rect: new Phaser.Geom.Rectangle(tcX + 82, HUD_Y + 5, 40, btnH),
+      rect: new Phaser.Geom.Rectangle(188, tcY, 40, 20),
       action: () => this.sim.step(),
     });
 
-    this.add
-      .text(tcX + 130, HUD_Y + 11, 'RESTART', { fontSize: '11px', color: '#d8e2f0' })
-      .setResolution(2);
+    this.add.text(238, tcY + 3, 'RESTART', { fontSize: '11px', color: '#d8e2f0' }).setResolution(2);
     this.hudButtons.push({
-      rect: new Phaser.Geom.Rectangle(tcX + 126, HUD_Y + 5, 60, btnH),
+      rect: new Phaser.Geom.Rectangle(234, tcY, 60, 20),
       action: () => this.restart(),
     });
 
-    // Status line: quota progress + clock + paused state.
+    this.add
+      .text(
+        304,
+        tcY + 3,
+        'Space pause · F speed · . step · R restart · 1-8 jobs · Tab select · Enter assign · ← rewind',
+        {
+          fontSize: '9px',
+          color: '#5d6f8e',
+        },
+      )
+      .setResolution(2);
+
+    // Status line: quota progress + clock + paused state (top of play area).
     this.statusText = this.add
-      .text(GAME_W - 6, HUD_Y + 5, '', { fontSize: '10px', color: '#8fa3c0' })
+      .text(GAME_W - 6, 6, '', { fontSize: '10px', color: '#8fa3c0' })
       .setOrigin(1, 0)
       .setResolution(2);
 
@@ -413,6 +426,28 @@ export class GameScene extends Phaser.Scene {
       jb.job,
     ]);
     for (const [key, job] of digitKeys) kb.on(key, () => this.armJob(job));
+    kb.on('keydown-TAB', () => this.cycleSelectAll());
+    kb.on('keydown-ENTER', () => {
+      if (this.armedJob && this.selectedId !== null) this.commitJob(this.selectedId, this.armedJob);
+    });
+    kb.on('keydown-LEFT', () => this.rewindOnePoint());
+  }
+
+  // Keyboard selection: cycle through all living creatures in x order.
+  private cycleSelectAll(): void {
+    const alive = this.sim.state.creatures
+      .filter((c) => c.state !== 'dead' && c.state !== 'rescued')
+      .map((c) => c.id);
+    if (alive.length === 0) return;
+    this.selectedId = cyclePick(alive, this.selectedId);
+  }
+
+  private rewindOnePoint(): void {
+    const ticks = this.sim.ringTicks();
+    const prev = ticks.filter((t) => t < this.sim.state.tick).pop();
+    if (prev === undefined) return;
+    this.sim.rewindTo(prev);
+    this.terrainDirty = true;
   }
 
   private togglePause(): void {
@@ -470,23 +505,23 @@ export class GameScene extends Phaser.Scene {
       }
       if (pointer.y >= SCRUB_Y) return; // HUD band is button-only.
 
-      // Play area: pick a creature (cycle through overlaps on repeated clicks).
+      // Play area: pick a creature. With a job armed, clicking the selected
+      // creature (or its stack) commits; otherwise clicks cycle through
+      // overlapping creatures.
       const stack = pickIdsAt(this.sim.state.creatures, pointer.x, pointer.y);
       if (stack.length === 0) {
         this.selectedId = null;
         this.armedJob = null;
         return;
       }
+      if (this.armedJob && this.selectedId !== null && stack.includes(this.selectedId)) {
+        this.commitJob(this.selectedId, this.armedJob);
+        return;
+      }
       const base =
         this.selectedId !== null && stack.includes(this.selectedId) ? this.selectedId : null;
       const picked = cyclePick(stack, base);
       if (picked === null) return;
-
-      // Committing an armed job: clicking the already-selected creature again.
-      if (this.armedJob && picked === this.selectedId) {
-        this.commitJob(this.selectedId, this.armedJob);
-        return;
-      }
       this.selectedId = picked;
     });
 

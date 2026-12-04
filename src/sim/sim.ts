@@ -81,6 +81,10 @@ export function createSimState(level: LevelDef, seed: number): SimState {
     creatures: [],
     spawnRemaining: level.hatch.count,
     nextSpawnTick: 0,
+    extraSpawns: (level.extraHatches ?? []).map((h) => ({
+      remaining: h.count,
+      nextTick: 0,
+    })),
     nextCreatureId: 1,
     waterLevel: 0,
     levelTimerTicks: level.timeLimitTicks,
@@ -119,6 +123,33 @@ export function tickSim(state: SimState, level: LevelDef): void {
     state.spawnRemaining--;
     state.stats.spawned++;
     state.nextSpawnTick = state.tick + level.hatch.intervalTicks;
+  }
+
+  // --- Extra hatch spawners (multi-hatch levels) ---
+  if (level.extraHatches) {
+    for (let i = 0; i < level.extraHatches.length; i++) {
+      const hatch = level.extraHatches[i]!;
+      const spawnState = state.extraSpawns[i]!;
+      if (spawnState.remaining > 0 && state.tick >= spawnState.nextTick) {
+        state.creatures.push({
+          id: state.nextCreatureId++,
+          x: hatch.x,
+          y: hatch.y,
+          dir: 1,
+          state: 'falling',
+          vy: 0,
+          fallStartY: hatch.y,
+          job: null,
+          climber: false,
+          floater: false,
+          jobTicks: 0,
+          buildSteps: 0,
+        });
+        spawnState.remaining--;
+        state.stats.spawned++;
+        spawnState.nextTick = state.tick + hatch.intervalTicks;
+      }
+    }
   }
 
   // --- Creatures ---
@@ -275,8 +306,10 @@ function tickBuilding(state: SimState, c: Creature): void {
 
   const cx = cellOf(c.x);
   const footCellY = cellOf(c.y);
-  // Brick sits ahead of the creature, one step up from its feet.
-  const brickY = footCellY - 1;
+  // Brick sits ahead of the creature at its foot row: standing on a surface
+  // row B puts the foot cell at B-1, so the next brick lands one row higher
+  // than the previous brick's top — a 1-cell rise walkers can follow.
+  const brickY = footCellY;
   const brickX = c.dir === 1 ? cx + 1 : cx - BUILD_BRICK_D_CELLS;
 
   // Ceiling interrupt: after stepping onto this brick the creature's body
